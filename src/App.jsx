@@ -582,7 +582,7 @@ export default function App() {
             </div>
 
             <div className="tip-chips">
-              {[10, 20, 50].map((amt) => (
+              {[2, 5, 10, 20, 50].map((amt) => (
                 <button
                   key={amt}
                   type="button"

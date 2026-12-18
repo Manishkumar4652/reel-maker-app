@@ -441,8 +441,9 @@ input {
 
 .tip-chips {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   margin-bottom: 10px;
 }
 
