@@ -2,9 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
+  ExternalLink,
   Film,
+  Heart,
   ImagePlus,
   Lock,
   Music,
@@ -62,6 +66,12 @@ export default function App() {
   const [exportedUrl, setExportedUrl] = useState(null);
   const [exportError, setExportError] = useState(null);
   const [viewMode, setViewMode] = useState('preview'); // 'preview' | 'exported'
+
+  const [tipAmount, setTipAmount] = useState(20);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+
+  const UPI_ID = 'lekharajprajapat2523@okaxis';
+  const UPI_LINK = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=Manish%20Kumar&am=${tipAmount}&cu=INR`;
 
   const canvasRef = useRef(null);
   const audioRef = useRef(null);
@@ -195,6 +205,16 @@ export default function App() {
     setCustomAudioFile(file);
     setCustomAudioUrl(url);
     setAudioMode('custom');
+  };
+
+  const handleCopyUpi = async () => {
+    try {
+      await navigator.clipboard.writeText(UPI_ID);
+      setCopiedUpi(true);
+      setTimeout(() => setCopiedUpi(false), 2000);
+    } catch {
+      // ignore clipboard permission issues
+    }
   };
 
   const handleExport = async () => {
@@ -440,109 +460,161 @@ export default function App() {
           </div>
         </div>
 
-        {/* Right Sticky Column: Preview & Download */}
-        <aside id="preview-section" className="card preview-card">
-          <div className="card-header">
-            <h2 className="step-title">
-              <Music size={17} color="#4f46e5" /> Live Preview
-            </h2>
-            {exportedUrl && (
-              <div className="segmented">
-                <button
-                  type="button"
-                  className={`seg-btn ${viewMode === 'preview' ? 'active' : ''}`}
-                  onClick={() => setViewMode('preview')}
-                >
-                  Preview
-                </button>
-                <button
-                  type="button"
-                  className={`seg-btn ${viewMode === 'exported' ? 'active' : ''}`}
-                  onClick={() => setViewMode('exported')}
-                >
-                  Final Video
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="phone-bezel">
-            <div className="canvas-frame">
-              {viewMode === 'exported' && exportedUrl ? (
-                <video src={exportedUrl} controls playsInline autoPlay loop />
-              ) : (
-                <canvas ref={canvasRef} width={WIDTH} height={HEIGHT} />
+        {/* Right Column: Preview, Download & Optional Support Card */}
+        <div>
+          <aside id="preview-section" className="card preview-card">
+            <div className="card-header">
+              <h2 className="step-title">
+                <Music size={17} color="#4f46e5" /> Live Preview
+              </h2>
+              {exportedUrl && (
+                <div className="segmented">
+                  <button
+                    type="button"
+                    className={`seg-btn ${viewMode === 'preview' ? 'active' : ''}`}
+                    onClick={() => setViewMode('preview')}
+                  >
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    className={`seg-btn ${viewMode === 'exported' ? 'active' : ''}`}
+                    onClick={() => setViewMode('exported')}
+                  >
+                    Final Video
+                  </button>
+                </div>
               )}
             </div>
-          </div>
 
-          {viewMode === 'preview' && (
-            <div className="player-bar">
+            <div className="phone-bezel">
+              <div className="canvas-frame">
+                {viewMode === 'exported' && exportedUrl ? (
+                  <video src={exportedUrl} controls playsInline autoPlay loop />
+                ) : (
+                  <canvas ref={canvasRef} width={WIDTH} height={HEIGHT} />
+                )}
+              </div>
+            </div>
+
+            {viewMode === 'preview' && (
+              <div className="player-bar">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={preparedPhotos.length === 0}
+                  onClick={() => setIsPlaying((p) => !p)}
+                >
+                  {isPlaying ? <Pause size={15} /> : <Play size={15} />}
+                </button>
+                <input
+                  type="range"
+                  min="0"
+                  max={FIXED_CONFIG.duration}
+                  step="0.04"
+                  value={currentTime}
+                  disabled={preparedPhotos.length === 0}
+                  onChange={(e) => {
+                    setIsPlaying(false);
+                    setCurrentTime(parseFloat(e.target.value));
+                  }}
+                />
+                <span style={{ fontSize: 12, color: 'var(--muted)', minWidth: 42, textAlign: 'right' }}>
+                  {currentTime.toFixed(1)}s
+                </span>
+              </div>
+            )}
+
+            {previewAudioSrc && <audio ref={audioRef} src={previewAudioSrc} preload="auto" />}
+
+            <div className="desktop-export-wrap">
               <button
                 type="button"
-                className="btn btn-secondary"
-                disabled={preparedPhotos.length === 0}
-                onClick={() => setIsPlaying((p) => !p)}
+                className="btn btn-primary"
+                disabled={preparedPhotos.length === 0 || isExporting}
+                onClick={handleExport}
               >
-                {isPlaying ? <Pause size={15} /> : <Play size={15} />}
+                <Download size={16} />
+                {isExporting
+                  ? `Creating Video (${exportProgress?.percent || 0}%)...`
+                  : 'Create & Download 25s Video'}
               </button>
-              <input
-                type="range"
-                min="0"
-                max={FIXED_CONFIG.duration}
-                step="0.04"
-                value={currentTime}
-                disabled={preparedPhotos.length === 0}
-                onChange={(e) => {
-                  setIsPlaying(false);
-                  setCurrentTime(parseFloat(e.target.value));
-                }}
-              />
-              <span style={{ fontSize: 12, color: 'var(--muted)', minWidth: 42, textAlign: 'right' }}>
-                {currentTime.toFixed(1)}s
-              </span>
+
+              {isExporting && exportProgress && (
+                <>
+                  <div className="progress-wrap">
+                    <div className="progress-fill" style={{ width: `${exportProgress.percent}%` }} />
+                  </div>
+                  <div className="status-note">
+                    Processing frame {exportProgress.frame} of {exportProgress.totalFrames}
+                  </div>
+                </>
+              )}
+
+              {exportedUrl && !isExporting && (
+                <a
+                  className="btn btn-download"
+                  href={exportedUrl}
+                  download={`MemoryReel-25s-${FIXED_CONFIG.yearFrom}-${FIXED_CONFIG.yearTo}.mp4`}
+                >
+                  <Download size={16} /> Download MP4 Again
+                </a>
+              )}
             </div>
-          )}
 
-          {previewAudioSrc && <audio ref={audioRef} src={previewAudioSrc} preload="auto" />}
+            {exportError && <div className="error-box">{exportError}</div>}
+          </aside>
 
-          <div className="desktop-export-wrap">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={preparedPhotos.length === 0 || isExporting}
-              onClick={handleExport}
-            >
-              <Download size={16} />
-              {isExporting
-                ? `Creating Video (${exportProgress?.percent || 0}%)...`
-                : 'Create & Download 25s Video'}
-            </button>
+          {/* Optional Support Card right below Video Generate section */}
+          <section className="card support-card">
+            <div className="card-header" style={{ justifyContent: 'center', marginBottom: 10 }}>
+              <h2 className="step-title">
+                <Heart size={16} color="#ef4444" fill="#ef4444" /> Support Creator (Optional)
+              </h2>
+            </div>
 
-            {isExporting && exportProgress && (
-              <>
-                <div className="progress-wrap">
-                  <div className="progress-fill" style={{ width: `${exportProgress.percent}%` }} />
-                </div>
-                <div className="status-note">
-                  Processing frame {exportProgress.frame} of {exportProgress.totalFrames}
-                </div>
-              </>
-            )}
+            <p className="support-hindi">
+              अगर वीडियो पसंद आया हो, तो आप अपनी मर्ज़ी से छोटा-सा सपोर्ट कर सकते हैं 🙏
+            </p>
 
-            {exportedUrl && !isExporting && (
-              <a
-                className="btn btn-download"
-                href={exportedUrl}
-                download={`MemoryReel-25s-${FIXED_CONFIG.yearFrom}-${FIXED_CONFIG.yearTo}.mp4`}
-              >
-                <Download size={16} /> Download MP4 Again
+            <div className="support-qr-wrap">
+              <img src="/images/support-qr-card.png" alt="UPI Support QR Code" />
+            </div>
+
+            <div className="tip-chips">
+              {[10, 20, 50].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  className={`tip-chip ${tipAmount === amt ? 'active' : ''}`}
+                  onClick={() => setTipAmount(amt)}
+                >
+                  ₹{amt}
+                </button>
+              ))}
+            </div>
+
+            <div className="support-actions">
+              <a className="btn btn-primary support-upi-btn" style={{ marginTop: 0 }} href={UPI_LINK}>
+                <ExternalLink size={15} /> Open UPI App (₹{tipAmount})
               </a>
-            )}
-          </div>
+              <button type="button" className="btn btn-secondary" onClick={handleCopyUpi}>
+                {copiedUpi ? <Check size={14} color="#059669" /> : <Copy size={14} />}
+                {copiedUpi ? 'Copied!' : 'Copy UPI ID'}
+              </button>
+              <a
+                className="btn btn-secondary"
+                style={{ textDecoration: 'none' }}
+                href="/images/support-qr-card.png"
+                download="MemoryReel-UPI-QR.png"
+              >
+                <Download size={14} /> Save QR
+              </a>
+            </div>
 
-          {exportError && <div className="error-box">{exportError}</div>}
-        </aside>
+            <div className="upi-id-caption">UPI ID: {UPI_ID}</div>
+          </section>
+        </div>
       </div>
 
       {/* Sticky Thumb-Reach Action Bar for Mobile Phones */}
